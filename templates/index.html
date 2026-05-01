@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Intelligent Triage Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #090a0f;
+    --surface: rgba(255, 255, 255, 0.03);
+    --surface2: rgba(255, 255, 255, 0.06);
+    --border: rgba(255, 255, 255, 0.1);
+    --accent: #6366f1;
+    --accent-hover: #4f46e5;
+    --accent-glow: rgba(99, 102, 241, 0.4);
+    --green: #10b981;
+    --red: #f43f5e;
+    --amber: #f59e0b;
+    --blue: #3b82f6;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background-image: 
+      radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.1), transparent 25%),
+      radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.05), transparent 25%);
+    background-attachment: fixed;
+  }
+
+  /* ── NAV ── */
+  nav {
+    background: rgba(9, 10, 15, 0.7);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  
+  .nav-logo {
+    display: flex; align-items: center; gap: 12px;
+    font-weight: 700; font-size: 1.25rem;
+    letter-spacing: -0.02em;
+    background: linear-gradient(to right, #fff, #a5b4fc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  
+  .nav-logo .icon {
+    width: 24px; height: 24px;
+    background: linear-gradient(135deg, var(--accent), #a855f7);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 15px var(--accent-glow);
+  }
+  
+  .nav-tabs { 
+    display: flex; gap: 8px; 
+    background: var(--surface);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  
+  .nav-tab {
+    padding: 8px 20px; border-radius: 8px; cursor: pointer;
+    font-size: 0.875rem; font-weight: 600; border: none;
+    background: transparent; color: var(--muted);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  .nav-tab.active { 
+    background: var(--surface2); 
+    color: var(--text); 
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+  
+  .nav-tab:hover:not(.active) { color: var(--text); }
+
+  /* ── MAIN ── */
+  main { flex: 1; padding: 2.5rem 2rem; max-width: 1200px; margin: 0 auto; width: 100%; }
+
+  /* ── PANELS ── */
+  .panel { display: none; opacity: 0; transform: translateY(10px); transition: all 0.4s ease; }
+  .panel.active { display: block; opacity: 1; transform: translateY(0); }
+
+  /* ── GLASS CARD ── */
+  .card {
+    background: rgba(20, 22, 31, 0.6);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  }
+  
+  .card-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 1.5rem;
+  }
+  
+  .card h2 { 
+    font-size: 1.15rem; font-weight: 600; 
+    color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* ── FORMS ── */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .form-group { display: flex; flex-direction: column; gap: 8px; }
+  
+  label { 
+    font-size: 0.75rem; font-weight: 600; color: var(--muted); 
+    text-transform: uppercase; letter-spacing: 0.08em; 
+  }
+  
+  input, select, textarea {
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.95rem;
+    padding: 12px 16px;
+    outline: none;
+    transition: all 0.2s;
+  }
+  
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    background: rgba(0, 0, 0, 0.4);
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+  }
+  
+  textarea { resize: vertical; min-height: 140px; line-height: 1.5; }
+  select option { background: #1a1e2e; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    padding: 12px 28px; border-radius: 12px; border: none;
+    font-family: 'Inter', sans-serif; font-weight: 600; font-size: 0.95rem;
+    cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    position: relative; overflow: hidden;
+  }
+  
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #818cf8);
+    color: #fff;
+    box-shadow: 0 4px 15px var(--accent-glow);
+  }
+  
+  .btn-primary:hover { 
+    transform: translateY(-2px); 
+    box-shadow: 0 6px 20px var(--accent-glow);
+  }
+  
+  .btn-primary:active { transform: translateY(0); }
+  
+  .btn-secondary {
+    background: var(--surface2); color: var(--text);
+    border: 1px solid var(--border);
+  }
+  
+  .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+
+  /* ── RESULT VISUALIZATION ── */
+  #result-box { display: none; }
+  
+  .pipeline-viz {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 2rem; padding: 1.5rem;
+    background: rgba(0,0,0,0.2); border-radius: 16px; border: 1px solid var(--border);
+  }
+  
+  .pipeline-step {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    flex: 1; position: relative;
+  }
+  
+  .pipeline-step::after {
+    content: ''; position: absolute; top: 20px; right: -50%; width: 100%;
+    height: 2px; background: var(--border); z-index: 1;
+  }
+  .pipeline-step:last-child::after { display: none; }
+  
+  .step-icon {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--surface2); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem; z-index: 2; position: relative;
+    transition: all 0.5s;
+  }
+  
+  .step-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+  
+  .step-icon.active {
+    background: var(--accent); border-color: var(--accent); color: white;
+    box-shadow: 0 0 15px var(--accent-glow);
+  }
+
+  .result-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2rem; margin-bottom: 1.5rem; }
+  
+  .result-stat {
+    background: rgba(0,0,0,0.2); border: 1px solid var(--border);
+    border-radius: 16px; padding: 1.2rem; text-align: center;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+  }
+  
+  .result-stat .label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .result-stat .value { font-size: 1.1rem; font-weight: 700; }
+  
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 14px; border-radius: 999px;
+    font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  
+  .badge::before { content:''; width:6px; height:6px; border-radius:50%; }
+  
+  .badge-escalated { background: rgba(244, 63, 94, 0.1); color: var(--red); border: 1px solid rgba(244, 63, 94, 0.2); }
+  .badge-escalated::before { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  
+  .badge-replied { background: rgba(16, 185, 129, 0.1); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.2); }
+  .badge-replied::before { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  
+  .badge-bug { background: rgba(245, 158, 11, 0.1); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.2); }
+  .badge-bug::before { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  
+  .badge-invalid { background: rgba(148, 163, 184, 0.1); color: var(--muted); border: 1px solid rgba(148, 163, 184, 0.2); }
+  .badge-invalid::before { background: var(--muted); }
+  
+  .badge-product { background: rgba(59, 130, 246, 0.1); color: var(--blue); border: 1px solid rgba(59, 130, 246, 0.2); }
+  .badge-product::before { background: var(--blue); }
+
+  .conf-circle {
+    width: 60px; height: 60px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; font-weight: 700;
+    background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--surface2) 0);
+    position: relative;
+  }
+  .conf-circle::before {
+    content: ''; position: absolute; inset: 4px; border-radius: 50%;
+    background: #14161f;
+  }
+  .conf-circle span { position: relative; z-index: 1; }
+
+  .response-container { display: flex; flex-direction: column; gap: 1rem; }
+  
+  .response-box {
+    background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 12px; padding: 1.5rem;
+    font-size: 0.95rem; line-height: 1.7;
+    font-family: 'Inter', sans-serif;
+  }
+  
+  .justification-box {
+    background: rgba(99, 102, 241, 0.05); border: 1px dashed rgba(99, 102, 241, 0.3);
+    border-radius: 12px; padding: 1rem 1.5rem;
+    font-size: 0.85rem; color: #a5b4fc; line-height: 1.6;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .justification-box .icon { font-size: 1.2rem; }
+
+  /* ── HISTORY ── */
+  #history { margin-top: 2rem; }
+  .history-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .history-header h3 { font-size: 1rem; color: var(--text); font-weight: 600; }
+  .history-list { display: flex; flex-direction: column; gap: 0.8rem; }
+  
+  .history-item {
+    background: rgba(20, 22, 31, 0.4); border: 1px solid var(--border);
+    border-radius: 16px; padding: 1rem 1.5rem;
+    display: grid; grid-template-columns: 1fr auto;
+    gap: 1rem; align-items: center; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .history-item:hover { 
+    border-color: var(--accent); background: rgba(20, 22, 31, 0.8); 
+    transform: translateX(4px);
+  }
+  .history-item .hi-subject { font-weight: 600; font-size: 0.95rem; color: var(--text); margin-bottom: 4px; }
+  .history-item .hi-meta { font-size: 0.8rem; color: var(--muted); display: flex; gap: 12px; }
+  .history-item .hi-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+
+  /* ── BATCH PANEL ── */
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius: 20px;
+    padding: 4rem 2rem; text-align: center; cursor: pointer;
+    background: rgba(0,0,0,0.2);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); margin-bottom: 2rem;
+  }
+  .upload-zone:hover, .upload-zone.dragover { 
+    border-color: var(--accent); background: rgba(99, 102, 241, 0.05); 
+    transform: translateY(-2px);
+  }
+  .upload-zone .icon-large { 
+    font-size: 3rem; margin-bottom: 1rem; 
+    display: inline-block; transition: transform 0.3s;
+  }
+  .upload-zone:hover .icon-large { transform: translateY(-5px); }
+  .upload-zone h3 { color: var(--text); font-size: 1.2rem; margin-bottom: 0.5rem; font-weight: 600; }
+  .upload-zone p { color: var(--muted); font-size: 0.9rem; }
+  #file-input { display: none; }
+
+  /* ── BATCH TABLE ── */
+  .table-wrap { 
+    overflow-x: auto; border-radius: 16px; 
+    border: 1px solid var(--border); background: rgba(20, 22, 31, 0.6);
+    backdrop-filter: blur(10px);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  thead th {
+    background: rgba(0,0,0,0.3); padding: 14px 16px;
+    text-align: left; font-size: 0.75rem; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--muted); border-bottom: 1px solid var(--border);
+    white-space: nowrap; font-weight: 600;
+  }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.2s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+  td { padding: 14px 16px; vertical-align: top; }
+  .td-issue { max-width: 250px; }
+  .td-issue p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; }
+  .td-response { max-width: 350px; }
+  .td-response p { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.6; color: var(--muted); }
+  .td-conf { font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+
+  /* loading */
+  .loading-overlay {
+    display: none; position: absolute; inset: 0;
+    background: rgba(9, 10, 15, 0.8); backdrop-filter: blur(4px);
+    border-radius: 20px; z-index: 10;
+    align-items: center; justify-content: center; flex-direction: column; gap: 1rem;
+  }
+  .loader {
+    width: 48px; height: 48px;
+    border: 3px solid var(--border);
+    border-radius: 50%;
+    display: inline-block;
+    position: relative;
+    box-sizing: border-box;
+    animation: rotation 1s linear infinite;
+  }
+  .loader::after {
+    content: '';  
+    box-sizing: border-box;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 3px solid transparent;
+    border-bottom-color: var(--accent);
+  }
+  @keyframes rotation {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  /* empty state */
+  .empty { text-align: center; padding: 4rem 2rem; color: var(--muted); }
+  .empty .icon { font-size: 3rem; margin-bottom: 1rem; opacity: 0.5; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">
+    <div class="icon">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+    </div>
+    Nexus Triage
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('single', this)">Inspector</button>
+    <button class="nav-tab" onclick="switchTab('batch', this)">Batch Processing</button>
+  </div>
+</nav>
+
+<main>
+
+  <!-- ═══════════════ SINGLE PANEL ═══════════════ -->
+  <div id="panel-single" class="panel active">
+
+    <div class="card" style="position: relative;">
+      <div class="loading-overlay" id="loading-single">
+        <span class="loader"></span>
+        <div style="font-weight: 500; letter-spacing: 0.05em; color: var(--accent);">ANALYZING INTENT...</div>
+      </div>
+      
+      <div class="card-header">
+        <h2>Submit Ticket</h2>
+        <button class="btn btn-secondary" onclick="clearForm()" style="padding: 6px 12px; font-size: 0.8rem;">Reset</button>
+      </div>
+      
+      <div class="form-row">
+        <div class="form-group">
+          <label>Subject Line</label>
+          <input id="subject" type="text" placeholder="e.g. Claude workspace access removed" />
+        </div>
+        <div class="form-group">
+          <label>Detected Company (Override)</label>
+          <select id="company">
+            <option value="None">Auto-detect</option>
+            <option value="HackerRank">HackerRank</option>
+            <option value="Claude">Claude (Anthropic)</option>
+            <option value="Visa">Visa</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:1.5rem">
+        <label>Full Issue Description</label>
+        <textarea id="issue" placeholder="Paste the customer's full email or message here..."></textarea>
+      </div>
+      
+      <button class="btn btn-primary" onclick="runTriage()" style="width: 100%;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+        Execute Intelligent Triage
+      </button>
+    </div>
+
+    <!-- Result -->
+    <div class="card" id="result-box">
+      <div class="card-header">
+        <h2>Analysis Results</h2>
+      </div>
+      
+      <div class="pipeline-viz">
+        <div class="pipeline-step">
+          <div class="step-icon active">🔍</div>
+          <div class="step-label">Parse</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-icon active">🛡️</div>
+          <div class="step-label">Safety Check</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-icon active">🧠</div>
+          <div class="step-label">Semantic Match</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-icon active">✅</div>
+          <div class="step-label">Route</div>
+        </div>
+      </div>
+
+      <div class="result-grid">
+        <div class="result-stat">
+          <div class="label">Action Status</div>
+          <div class="value" id="r-status"></div>
+        </div>
+        <div class="result-stat">
+          <div class="label">Product Area</div>
+          <div class="value" id="r-area" style="font-size:0.9rem;font-family:'JetBrains Mono',monospace;color:var(--accent)"></div>
+        </div>
+        <div class="result-stat">
+          <div class="label">Request Type</div>
+          <div class="value" id="r-type"></div>
+        </div>
+        <div class="result-stat">
+          <div class="label">Confidence</div>
+          <div class="conf-circle" id="r-conf-circle" style="--p: 0;">
+            <span id="r-conf-text">0%</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="response-container">
+        <div>
+          <div class="label" style="margin-bottom:8px">Generated Response / Next Steps</div>
+          <div class="response-box" id="r-response"></div>
+        </div>
+        
+        <div class="justification-box">
+          <div class="icon">💡</div>
+          <div>
+            <strong style="color:white;display:block;margin-bottom:4px">AI Reasoning:</strong>
+            <span id="r-just"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div id="history">
+      <div class="history-header">
+        <h3 id="history-title" style="display:none">Recent Executions</h3>
+      </div>
+      <div class="history-list" id="history-list"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ BATCH PANEL ═══════════════ -->
+  <div id="panel-batch" class="panel">
+    
+    <div class="card" style="position: relative; padding: 1.5rem;">
+      <div class="loading-overlay" id="loading-batch">
+        <span class="loader"></span>
+        <div style="font-weight: 500; letter-spacing: 0.05em; color: var(--accent); margin-top: 1rem;">PROCESSING CSV...</div>
+      </div>
+
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <span class="icon-large">📄</span>
+        <h3 id="drop-text">Upload CSV Dataset</h3>
+        <p>Drag and drop or click to browse. Must contain columns: Issue, Subject, Company.</p>
+        <input type="file" id="file-input" accept=".csv" onchange="handleFile(this.files[0])"/>
+      </div>
+
+      <div style="display:flex;gap:1rem;align-items:center; justify-content: center;">
+        <button class="btn btn-primary" id="batch-btn" onclick="runBatch()" style="display:none; width: 200px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+          Process Dataset
+        </button>
+        <button class="btn btn-secondary" id="clear-batch-btn" onclick="clearBatch()" style="display:none;">Clear</button>
+        <button class="btn btn-primary" id="download-btn" onclick="downloadCSV()" style="display:none; background: linear-gradient(135deg, var(--green), #34d399);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          Export Results
+        </button>
+      </div>
+    </div>
+
+    <div id="batch-stats" class="result-grid" style="display:none; margin-bottom: 2rem;"></div>
+
+    <div id="batch-table-wrap"></div>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+let history = [];
+let batchFile = null;
+let batchResults = [];
+
+// ── TAB SWITCH ─────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p => {
+    p.style.opacity = '0';
+    p.style.transform = 'translateY(10px)';
+    setTimeout(() => p.classList.remove('active'), 300);
+  });
+  setTimeout(() => {
+    const p = document.getElementById('panel-' + name);
+    p.classList.add('active');
+    setTimeout(() => {
+      p.style.opacity = '1';
+      p.style.transform = 'translateY(0)';
+    }, 50);
+  }, 300);
+}
+
+// ── SINGLE TRIAGE ──────────────────────────────
+async function runTriage() {
+  const issue   = document.getElementById('issue').value.trim();
+  const subject = document.getElementById('subject').value.trim();
+  const company = document.getElementById('company').value;
+  if (!issue && !subject) { toast('Please enter a subject or issue description.'); return; }
+
+  document.getElementById('loading-single').style.display = 'flex';
+  document.getElementById('result-box').style.display = 'none';
+  
+  // Fake delay for animation effect
+  await new Promise(r => setTimeout(r, 600));
+
+  try {
+    const res = await fetch('/triage', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({issue, subject, company})
+    });
+    const data = await res.json();
+    showResult(data);
+    addHistory(data);
+  } catch(e) { toast('Error: ' + e.message); }
+  
+  document.getElementById('loading-single').style.display = 'none';
+}
+
+function showResult(d) {
+  const box = document.getElementById('result-box');
+  box.style.display = 'block';
+  
+  // Animate pipeline
+  const icons = document.querySelectorAll('.step-icon');
+  icons.forEach(i => i.classList.remove('active'));
+  setTimeout(()=>icons[0].classList.add('active'), 100);
+  setTimeout(()=>icons[1].classList.add('active'), 250);
+  setTimeout(()=>icons[2].classList.add('active'), 400);
+  setTimeout(()=>icons[3].classList.add('active'), 550);
+
+  const statusClass = d.status === 'escalated' ? 'badge-escalated' : 'badge-replied';
+  document.getElementById('r-status').innerHTML = `<span class="badge ${statusClass}">${d.status}</span>`;
+  document.getElementById('r-area').textContent = d.product_area;
+
+  const typeClass = d.request_type === 'bug' ? 'badge-bug' :
+                    d.request_type === 'invalid' ? 'badge-invalid' : 'badge-product';
+  document.getElementById('r-type').innerHTML = `<span class="badge ${typeClass}">${d.request_type}</span>`;
+
+  // Animate confidence circle
+  const conf = d.confidence || 0;
+  const circle = document.getElementById('r-conf-circle');
+  circle.style.setProperty('--p', 0);
+  document.getElementById('r-conf-text').textContent = '0%';
+  
+  // Color code confidence
+  let color = 'var(--accent)';
+  if (conf < 50) color = 'var(--red)';
+  else if (conf < 80) color = 'var(--amber)';
+  else if (conf >= 90) color = 'var(--green)';
+  circle.style.background = `conic-gradient(${color} calc(var(--p) * 1%), var(--surface2) 0)`;
+  
+  setTimeout(() => {
+    circle.style.transition = '--p 1s cubic-bezier(0.4, 0, 0.2, 1)';
+    circle.style.setProperty('--p', conf);
+    
+    // counter animation
+    let start = 0;
+    const dur = 1000;
+    const step = timestamp => {
+      if (!start) start = timestamp;
+      const progress = Math.min((timestamp - start) / dur, 1);
+      document.getElementById('r-conf-text').textContent = Math.floor(progress * conf) + '%';
+      if (progress < 1) window.requestAnimationFrame(step);
+    };
+    window.requestAnimationFrame(step);
+  }, 100);
+
+  document.getElementById('r-response').textContent = d.response;
+  document.getElementById('r-just').textContent = d.justification;
+  
+  setTimeout(() => {
+    box.scrollIntoView({behavior:'smooth', block:'center'});
+  }, 100);
+}
+
+function clearForm() {
+  document.getElementById('issue').value = '';
+  document.getElementById('subject').value = '';
+  document.getElementById('company').value = 'None';
+  document.getElementById('result-box').style.display = 'none';
+}
+
+// ── HISTORY ────────────────────────────────────
+function addHistory(d) {
+  history.unshift(d);
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  const title = document.getElementById('history-title');
+  if (!history.length) { list.innerHTML=''; title.style.display='none'; return; }
+  title.style.display = 'block';
+  
+  list.innerHTML = history.slice(0, 5).map((d,i) => `
+    <div class="history-item" onclick="reloadResult(${i})">
+      <div>
+        <div class="hi-subject">${d.subject || d.issue.substring(0,60) || 'Untitled Ticket'}</div>
+        <div class="hi-meta">
+          <span style="color:var(--accent)">${d.company || 'Auto'}</span>
+          <span>•</span>
+          <span>${d.product_area}</span>
+          <span>•</span>
+          <span>Conf: ${d.confidence}%</span>
+        </div>
+      </div>
+      <div class="hi-right">
+        <span class="badge ${d.status==='escalated'?'badge-escalated':'badge-replied'}">${d.status}</span>
+        <span class="badge ${d.request_type==='bug'?'badge-bug':d.request_type==='invalid'?'badge-invalid':'badge-product'}">${d.request_type}</span>
+      </div>
+    </div>`).join('');
+}
+
+function reloadResult(i) { 
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  showResult(history[i]); 
+}
+
+// ── BATCH ──────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+function handleFile(file) {
+  if (!file) return;
+  batchFile = file;
+  document.getElementById('drop-text').innerHTML = `<span style="color:var(--accent)">${file.name}</span> Ready`;
+  document.getElementById('batch-btn').style.display = 'inline-flex';
+  document.getElementById('clear-batch-btn').style.display = 'inline-flex';
+  document.getElementById('download-btn').style.display = 'none';
+  document.getElementById('batch-stats').style.display = 'none';
+  document.getElementById('batch-table-wrap').innerHTML = '';
+}
+
+async function runBatch() {
+  if (!batchFile) { toast('Upload a CSV first.'); return; }
+  document.getElementById('loading-batch').style.display = 'flex';
+  document.getElementById('batch-btn').style.display = 'none';
+  
+  const form = new FormData();
+  form.append('file', batchFile);
+  
+  try {
+    const res = await fetch('/batch', { method: 'POST', body: form });
+    batchResults = await res.json();
+    renderBatchTable(batchResults);
+    document.getElementById('download-btn').style.display = 'inline-flex';
+    toast(`Successfully processed ${batchResults.length} tickets`);
+  } catch(e) { toast('Error: ' + e.message); }
+  
+  document.getElementById('loading-batch').style.display = 'none';
+}
+
+function renderBatchTable(rows) {
+  // stats
+  const esc = rows.filter(r=>r.status==='escalated').length;
+  const rep = rows.filter(r=>r.status==='replied').length;
+  const bugs = rows.filter(r=>r.request_type==='bug').length;
+  const inv  = rows.filter(r=>r.request_type==='invalid').length;
+  const avgConf = Math.round(rows.reduce((acc, r) => acc + (r.confidence||0), 0) / (rows.length||1));
+  
+  const statsEl = document.getElementById('batch-stats');
+  statsEl.style.display = 'grid';
+  statsEl.innerHTML = `
+    <div class="result-stat"><div class="label">Total Processed</div><div class="value">${rows.length}</div></div>
+    <div class="result-stat"><div class="label">Escalated</div><div class="value" style="color:var(--red)">${esc}</div></div>
+    <div class="result-stat"><div class="label">Resolved</div><div class="value" style="color:var(--green)">${rep}</div></div>
+    <div class="result-stat"><div class="label">Avg Confidence</div><div class="value" style="color:var(--accent)">${avgConf}%</div></div>
+  `;
+
+  const wrap = document.getElementById('batch-table-wrap');
+  if (!rows.length) { wrap.innerHTML = '<div class="empty"><div class="icon">📭</div><p>No results found in CSV</p></div>'; return; }
+  
+  wrap.innerHTML = `
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Company</th><th>Subject / Issue</th>
+          <th>Status</th><th>Area</th><th>Type</th><th>Conf</th><th>Response</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map((r,i) => `
+          <tr>
+            <td><span style="font-weight:600;color:var(--text)">${r.company||'Auto'}</span></td>
+            <td class="td-issue"><p title="${escStr(r.subject||r.issue)}">${r.subject || r.issue.substring(0,50) || '—'}</p></td>
+            <td><span class="badge ${r.status==='escalated'?'badge-escalated':'badge-replied'}">${r.status}</span></td>
+            <td style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--muted)">${r.product_area}</td>
+            <td><span class="badge ${r.request_type==='bug'?'badge-bug':r.request_type==='invalid'?'badge-invalid':'badge-product'}">${r.request_type}</span></td>
+            <td class="td-conf" style="color:${r.confidence>=80?'var(--green)':r.confidence>=50?'var(--amber)':'var(--red)'}">${r.confidence}%</td>
+            <td class="td-response"><p title="${escStr(r.response)}">${r.response.substring(0,120)}…</p></td>
+          </tr>`).join('')}
+      </tbody>
+    </table>
+    </div>`;
+}
+
+function escStr(s) { return (s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+async function downloadCSV() {
+  if (!batchResults.length) return;
+  const res = await fetch('/download', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(batchResults)
+  });
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'nexus_triage_results.csv';
+  a.click(); URL.revokeObjectURL(url);
+  toast('Results Exported Successfully!');
+}
+
+function clearBatch() {
+  batchFile = null; batchResults = [];
+  document.getElementById('drop-text').innerHTML = 'Upload CSV Dataset';
+  document.getElementById('batch-btn').style.display = 'none';
+  document.getElementById('download-btn').style.display = 'none';
+  document.getElementById('clear-batch-btn').style.display = 'none';
+  document.getElementById('batch-stats').style.display = 'none';
+  document.getElementById('batch-table-wrap').innerHTML = '';
+  document.getElementById('file-input').value = '';
+}
+
+// ── TOAST ──────────────────────────────────────
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ── CSS for conf circle animation ──
+CSS.registerProperty({
+  name: '--p',
+  syntax: '<number>',
+  inherits: true,
+  initialValue: 0
+});
+
+// ENTER to submit
+document.getElementById('issue').addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === 'Enter') runTriage();
+});
+</script>
+</body>
+</html>
